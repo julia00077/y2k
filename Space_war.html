@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>🚀Space war</title>
+
+<style>
+*{
+    margin:0;
+    padding:0;
+    box-sizing:border-box;
+}
+
+body{
+    overflow:hidden;
+    background:#000;
+    color:#fff;
+    font-family:Arial,sans-serif;
+}
+
+canvas{
+    display:block;
+}
+
+#ui{
+    position:absolute;
+    top:15px;
+    left:15px;
+    font-size:22px;
+    font-weight:bold;
+    z-index:10;
+    text-shadow:0 0 10px #fff;
+}
+
+#msg{
+    position:absolute;
+    top:55px;
+    left:15px;
+    color:#ffd700;
+    font-size:18px;
+    z-index:10;
+}
+
+#over{
+    position:absolute;
+    inset:0;
+    display:none;
+    align-items:center;
+    justify-content:center;
+    flex-direction:column;
+    background:rgba(0,0,0,.9);
+    z-index:100;
+}
+
+#over h1{
+    font-size:60px;
+    margin-bottom:20px;
+    color:#f83232;
+    text-shadow:0 0 20px rgb(243, 3, 3);
+}
+
+button{
+    padding:12px 25px;
+    font-size:20px;
+    border:none;
+    border-radius:8px;
+    cursor:pointer;
+}
+</style>
+</head>
+<body>
+
+<div id="ui">
+⭐ <span id="score">0</span>
+|
+❤️ <span id="lives">3</span>
+|
+🏁 Fase <span id="phase">1</span>
+</div>
+
+<div id="msg">
+Destrua todos os blocos!
+</div>
+
+<div id="over">
+    <h1>GAME OVER</h1>
+    <button onclick="restartGame()">
+    Reiniciar
+</button>
+</div>
+
+<canvas id="c"></canvas>
+
+<script>
+const c = document.getElementById("c");
+const ctx = c.getContext("2d");
+
+function resize(){
+    c.width = innerWidth;
+    c.height = innerHeight;
+}
+resize();
+window.addEventListener("keydown", (e) => {
+
+    if (e.code === "Enter") {
+
+        const over = document.getElementById("over");
+
+        if (over.style.display === "flex") {
+            restartGame();
+        }
+    }
+});
+
+let score = 0;
+let lives = 3;
+let phase = 1;
+
+const player = {
+    x:400,
+    y:0,
+    w:60,
+    h:25,
+    speed:8
+};
+function restartGame() {
+
+    score = 0;
+    lives = 3;
+    phase = 1;
+
+    document.getElementById("score").textContent = score;
+    document.getElementById("lives").textContent = lives;
+    document.getElementById("phase").textContent = phase;
+
+    document.getElementById("over").style.display = "none";
+    document.getElementById("msg").textContent = "Destrua todos os blocos!";
+
+    bullets.length = 0;
+    enemyBullets.length = 0;
+
+    createEnemies();
+    createBlocks();
+
+    enemyDir = 1;
+    blockDir = 1;
+
+    player.x = 400;
+    ground();
+
+    gameLoop();
+}
+function ground(){
+    player.y = c.height - 80;
+}
+ground();
+
+const bullets = [];
+const enemyBullets = [];
+const enemies = [];
+const blocks = [];
+
+let enemyDir = 1;
+let blockDir = 1;
+
+/* ==========================
+   ESTRELAS DO FUNDO
+========================== */
+
+const stars = [];
+
+for(let i=0;i<350;i++){
+    stars.push({
+        x:Math.random()*innerWidth,
+        y:Math.random()*innerHeight,
+        size:Math.random()*3+1,
+        speed:Math.random()*2+0.5
+    });
+}
+
+/* ==========================
+   CRIAÇÃO DOS INIMIGOS
+========================== */
+
+function createEnemies(){
+
+    enemies.length = 0;
+
+    for(let i=0;i<3;i++){
+
+        enemies.push({
+            x:250 + i*180,
+            y:80,
+            w:70,
+            h:35,
+            alive:true
+        });
+    }
+}
+
+/* ==========================
+   CRIAÇÃO DOS BLOCOS
+========================== */
+
+function createBlocks(){
+
+    blocks.length = 0;
+
+    for(let r=0;r<3;r++){
+
+        for(let col=0;col<10;col++){
+
+            blocks.push({
+                x:120 + col*70,
+                y:320 + r*35,
+                w:60,
+                h:25,
+                hp:2
+            });
+        }
+    }
+}
+
+createEnemies();
+createBlocks();
+
+const keys = {};
+
+window.addEventListener("keydown",e=>{
+    keys[e.key]=true;
+});
+
+window.addEventListener("keyup",e=>{
+    keys[e.key]=false;
+});
+
+let cooldown = 0;
+
+function hit(a,b){
+
+    return(
+        a.x < b.x+b.w &&
+        a.x+a.w > b.x &&
+        a.y < b.y+b.h &&
+        a.y+a.h > b.y
+    );
+}
+
+function drawShip(x,y,color){
+
+    ctx.fillStyle=color;
+
+    ctx.fillRect(x,y,50,24);
+    ctx.fillRect(x+15,y-8,20,8);
+}
+
+/* ==========================
+   FUNDO ESPACIAL
+========================== */
+
+function drawBackground(){
+
+    const gradient =
+    ctx.createLinearGradient(
+        0,0,
+        0,c.height
+    );
+
+    gradient.addColorStop(0,"#020617");
+    gradient.addColorStop(0.5,"#081028");
+    gradient.addColorStop(1,"#000000");
+
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0,0,c.width,c.height);
+
+    ctx.beginPath();
+    ctx.fillStyle="rgba(0,150,255,0.08)";
+    ctx.arc(c.width*0.2,c.height*0.3,250,0,Math.PI*2);
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.fillStyle="rgba(180,0,255,0.06)";
+    ctx.arc(c.width*0.8,c.height*0.5,320,0,Math.PI*2);
+    ctx.fill();
+
+    let planetGradient =
+    ctx.createRadialGradient(
+        140,
+        c.height-120,
+        20,
+        140,
+        c.height-120,
+        130
+    );
+
+    planetGradient.addColorStop(0,"#60a5fa");
+    planetGradient.addColorStop(1,"#1e3a8a");
+
+    ctx.beginPath();
+    ctx.fillStyle = planetGradient;
+    ctx.arc(140,c.height-120,130,0,Math.PI*2);
+    ctx.fill();
+
+    ctx.save();
+    ctx.translate(140,c.height-120);
+    ctx.rotate(-0.35);
+
+    ctx.strokeStyle="rgba(255,255,255,.25)";
+    ctx.lineWidth=8;
+
+    ctx.beginPath();
+    ctx.ellipse(0,0,180,45,0,0,Math.PI*2);
+    ctx.stroke();
+    ctx.restore();
+
+    let moonGradient =
+    ctx.createRadialGradient(
+        c.width-180,
+        120,
+        10,
+        c.width-180,
+        120,
+        70
+    );
+
+    moonGradient.addColorStop(0,"#f8fafc");
+    moonGradient.addColorStop(1,"#64748b");
+
+    ctx.beginPath();
+    ctx.fillStyle = moonGradient;
+    ctx.arc(c.width-180,120,70,0,Math.PI*2);
+    ctx.fill();
+
+    stars.forEach(star=>{
+
+        star.y += star.speed;
+
+        if(star.y > c.height){
+            star.y = -10;
+            star.x = Math.random()*c.width;
+        }
+
+        const brilho =
+        0.4 +
+        Math.sin(Date.now()*0.002 + star.x) * 0.3;
+
+        ctx.beginPath();
+        ctx.fillStyle=`rgba(255,255,255,${brilho})`;
+
+        ctx.arc(
+            star.x,
+            star.y,
+            star.size,
+            0,
+            Math.PI*2
+        );
+
+        ctx.fill();
+
+        if(star.size > 2.5){
+
+            ctx.beginPath();
+            ctx.strokeStyle="rgba(255,255,255,.25)";
+
+            ctx.moveTo(star.x-4,star.y);
+            ctx.lineTo(star.x+4,star.y);
+
+            ctx.moveTo(star.x,star.y-4);
+            ctx.lineTo(star.x,star.y+4);
+
+            ctx.stroke();
+        }
+    });
+}
+
+function nextPhase(){
+
+    phase++;
+
+    document.getElementById("phase")
+    .textContent = phase;
+
+    createEnemies();
+    createBlocks();
+
+    enemyDir = 1;
+    blockDir = 1;
+}
+
+function update(){
+
+    if(keys.ArrowLeft){
+        player.x -= player.speed;
+    }
+
+    if(keys.ArrowRight){
+        player.x += player.speed;
+    }
+
+    player.x =
+    Math.max(
+        0,
+        Math.min(
+            c.width-player.w,
+            player.x
+        )
+    );
+
+    /* MOVIMENTO INIMIGOS */
+
+    let changeEnemyDir=false;
+
+    enemies.forEach(enemy=>{
+
+        if(!enemy.alive) return;
+
+        enemy.x += 2*enemyDir;
+
+        if(
+            enemy.x <= 0 ||
+            enemy.x+enemy.w >= c.width
+        ){
+            changeEnemyDir=true;
+        }
+    });
+
+    if(changeEnemyDir){
+
+        enemyDir *= -1;
+
+        enemies.forEach(enemy=>{
+            enemy.y += 25;
+        });
+    }
+
+    /* MOVIMENTO BLOCOS */
+
+    let changeBlockDir=false;
+
+    blocks.forEach(block=>{
+
+        block.x += 1.2*blockDir;
+
+        if(
+            block.x <= 0 ||
+            block.x+block.w >= c.width
+        ){
+            changeBlockDir=true;
+        }
+    });
+
+    if(changeBlockDir){
+        blockDir *= -1;
+    }
+
+    /* TIRO JOGADOR */
+
+    cooldown--;
+
+    if((keys[" "] || keys.Space) &&
+       cooldown <= 0){
+
+        bullets.push({
+
+            x:player.x+25,
+            y:player.y,
+
+            w:10,
+            h:28
+        });
+
+        cooldown=12;
+    }
+
+    for(let i=bullets.length-1;i>=0;i--){
+
+        const bullet=bullets[i];
+
+        bullet.y -= 10;
+
+        let allBlocksDestroyed =
+        blocks.length===0;
+
+        let removed=false;
+
+        for(let j=blocks.length-1;j>=0;j--){
+
+            if(hit(bullet,blocks[j])){
+
+                blocks[j].hp--;
+
+                bullets.splice(i,1);
+
+                if(blocks[j].hp<=0){
+                    blocks.splice(j,1);
+                }
+
+                removed=true;
+                break;
+            }
+        }
+
+        if(removed) continue;
+
+        if(allBlocksDestroyed){
+
+            enemies.forEach(enemy=>{
+
+                if(
+                    enemy.alive &&
+                    hit(bullet,enemy)
+                ){
+
+                    enemy.alive=false;
+                    score+=100;
+
+                    bullets.splice(i,1);
+                }
+            });
+        }
+    }
+
+    /* TIROS INIMIGOS */
+
+    if(Math.random()<0.03){
+
+        const alive=
+        enemies.filter(e=>e.alive);
+
+        if(alive.length){
+
+            const enemy=
+            alive[
+                Math.floor(
+                    Math.random()*alive.length
+                )
+            ];
+
+            enemyBullets.push({
+
+                x:enemy.x+30,
+                y:enemy.y+25,
+
+                w:10,
+                h:24
+            });
+        }
+    }
+
+    for(let i=enemyBullets.length-1;i>=0;i--){
+
+        const bullet =
+        enemyBullets[i];
+
+        bullet.y += 6+phase;
+
+        if(hit(bullet,{
+
+            x:player.x,
+            y:player.y,
+
+            w:player.w,
+            h:player.h
+
+        })){
+
+            lives--;
+
+            document
+            .getElementById("lives")
+            .textContent=lives;
+
+            enemyBullets.splice(i,1);
+
+            if(lives<=0){
+
+                document
+                .getElementById("over")
+                .style.display="flex";
+            }
+        }
+    }
+
+    if(blocks.length===0){
+
+        document
+        .getElementById("msg")
+        .textContent=
+        "Ataque os inimigos!";
+    }
+
+    if(
+        enemies.every(
+            enemy=>!enemy.alive
+        )
+    ){
+
+        nextPhase();
+
+        document
+        .getElementById("msg")
+        .textContent=
+        "Destrua todos os blocos!";
+    }
+
+    document
+    .getElementById("score")
+    .textContent=score;
+}
+
+function draw(){
+
+    drawBackground();
+
+    drawShip(
+        player.x,
+        player.y,
+        "#3b82f6"
+    );
+
+    enemies.forEach(enemy=>{
+
+        if(enemy.alive){
+
+            drawShip(
+                enemy.x,
+                enemy.y,
+                "#ef4444"
+            );
+        }
+    });
+
+    ctx.fillStyle="#22c55e";
+
+    blocks.forEach(block=>{
+
+        ctx.fillRect(
+            block.x,
+            block.y,
+            block.w,
+            block.h
+        );
+    });
+
+    /* TIRO JOGADOR */
+
+    ctx.fillStyle="#facc15";
+
+    bullets.forEach(bullet=>{
+
+        ctx.shadowBlur=12;
+        ctx.shadowColor="#facc15";
+
+        ctx.fillRect(
+            bullet.x,
+            bullet.y,
+            bullet.w,
+            bullet.h
+        );
+
+        ctx.shadowBlur=0;
+    });
+
+    /* TIRO INIMIGO */
+
+    ctx.fillStyle="#ff0000";
+
+    enemyBullets.forEach(bullet=>{
+
+        ctx.shadowBlur=15;
+        ctx.shadowColor="#ff0000";
+
+        ctx.fillRect(
+            bullet.x,
+            bullet.y,
+            bullet.w,
+            bullet.h
+        );
+
+        ctx.shadowBlur=0;
+    });
+}
+
+function gameLoop(){
+
+    if(lives<=0) return;
+
+    update();
+    draw();
+
+    requestAnimationFrame(
+        gameLoop
+    );
+}
+
+gameLoop();
+</script>
+
+</body>
+</html>
